@@ -1,5 +1,6 @@
 import type { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
+import { getAuthSecret } from './server/authSecret'
 
 /**
  * ─── User Roles ──────────────────────────────────────────────────────────────
@@ -13,15 +14,6 @@ import CredentialsProvider from 'next-auth/providers/credentials'
  * Firebase Auth login (Firebase stores and checks the password) plus a profile
  * in Firestore `staff/{uid}` with their name, role and active flag.
  */
-export type UserRole = 'admin' | 'cashier' | 'kitchen'
-
-/** Role → default landing page */
-export const ROLE_LANDING: Record<UserRole, string> = {
-  admin:   '/dashboard',
-  cashier: '/pos',
-  kitchen: '/kitchen',
-}
-
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -77,5 +69,5 @@ export const authOptions: NextAuthOptions = {
     },
   },
 
-  secret: process.env.NEXTAUTH_SECRET || 'dev-secret-change-me-in-production',
+  get secret() { return getAuthSecret() },
 }

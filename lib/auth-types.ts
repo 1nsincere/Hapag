@@ -1,4 +1,4 @@
-import type { UserRole } from './auth'
+import type { UserRole } from './roles'
 import 'next-auth'
 import 'next-auth/jwt'
 

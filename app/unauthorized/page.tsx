@@ -4,7 +4,7 @@ import { useSession, signOut as nextAuthSignOut } from 'next-auth/react'
 import { signOut as firebaseSignOut } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
 import { useRouter } from 'next/navigation'
-import { ROLE_LANDING, UserRole } from '@/lib/auth'
+import { ROLE_LANDING, UserRole } from '@/lib/roles'
 
 export default function UnauthorizedPage() {
   const { data: session } = useSession()

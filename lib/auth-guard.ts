@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
-import { authOptions, UserRole } from '@/lib/auth'
+import { authOptions } from '@/lib/auth'
+import type { UserRole } from '@/lib/roles'
 
 /**
  * Helper for server-side API route protection.

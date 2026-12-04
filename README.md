@@ -33,6 +33,8 @@ Deploy Firestore security rules after changing `firestore.rules`:
 firebase deploy --only firestore:rules
 ```
 
+Generate the production `NEXTAUTH_SECRET` with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and set it in the hosting environment. Local development generates an in-memory secret when the variable is empty. Set a local secret if you want staff sessions to survive a restart.
+
 ## Routes
 
 | Route | Who |

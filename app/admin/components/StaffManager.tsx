@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
-import type { UserRole } from '@/lib/auth'
+import type { UserRole } from '@/lib/roles'
 import {
   listenToStaff, createStaffAccount, updateStaff, sendStaffPasswordReset, ensureOwnProfile,
   ROLE_INFO, type StaffMember,

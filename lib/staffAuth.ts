@@ -8,7 +8,7 @@
  *     via the REST API — the security rules let staff read their own profile.
  */
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import type { UserRole } from './auth'
+import type { UserRole } from './roles'
 
 const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!
 const JWKS = createRemoteJWKSet(

@@ -9,7 +9,7 @@ import { initializeApp, deleteApp, getApps } from 'firebase/app'
 import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'firebase/auth'
 import { collection, doc, onSnapshot, setDoc, updateDoc, getDoc } from 'firebase/firestore'
 import { db, auth } from './firebase'
-import type { UserRole } from './auth'
+import type { UserRole } from './roles'
 import { guardDemo } from './demo'
 
 export interface StaffMember {

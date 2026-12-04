@@ -10,13 +10,14 @@
  * real providers use — so the webhook path is exercised for real.
  */
 import { createHmac, timingSafeEqual } from 'crypto'
+import { getAuthSecret } from '../authSecret'
 import type { CheckoutRequest, CheckoutResult, PaidEvent, PaymentProvider } from './types'
 
 const SIGNATURE_HEADER = 'x-hapag-signature'
 const MAX_AGE_SECONDS = 5 * 60
 
 function secret() {
-  return process.env.PAYMENT_WEBHOOK_SECRET || process.env.NEXTAUTH_SECRET || 'hapag-practice-webhook-secret'
+  return process.env.PAYMENT_WEBHOOK_SECRET?.trim() || getAuthSecret()
 }
 
 const sign = (timestamp: number, body: string) =>
