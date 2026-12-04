@@ -75,7 +75,7 @@ const TAG_STYLES: Record<MenuItemTag, { active: string; dot: string; label: stri
   vegan:      { active: 'bg-emerald-100 border-emerald-400 text-emerald-800', dot: 'bg-emerald-400', label: '🌱 Vegan' },
 }
 
-const TAG_CARD_STYLES: Record<MenuItemTag, string> = {
+const TAG_CARD_STYLES: Record<string, string> = {
   bestseller: 'bg-amber-100 text-amber-800',
   new:        'bg-green-100 text-green-800',
   spicy:      'bg-red-100 text-red-800',
@@ -266,9 +266,8 @@ export default function AdminPage() {
   // Bulk availability modal
   const [bulkTarget, setBulkTarget] = useState<{ category: string; available: boolean } | null>(null)
 
-  // Helpers to read variants/tags off the editing item (stored as unknown extra fields)
-  const editingVariants = (): MenuItemVariant[] => (editingItem as any)?.variants ?? []
-  const editingTags = (): MenuItemTag[] => (editingItem as any)?.tags ?? []
+  const editingVariants = (): MenuItemVariant[] => editingItem?.variants ?? []
+  const editingTags = () => editingItem?.tags ?? []
 
   useEffect(() => {
     const unsubOrders = listenToOrders(setOrders)
@@ -337,9 +336,9 @@ export default function AdminPage() {
   const handleEdit = (item: MenuItem) => {
     setEditingItem({
       ...item,
-      variants: (item as any).variants ?? [],
-      tags: (item as any).tags ?? [],
-    } as any)
+      variants: item.variants ?? [],
+      tags: item.tags ?? [],
+    })
     resetImageState()
     setShowModal(true)
   }
@@ -353,7 +352,7 @@ export default function AdminPage() {
       available: true,
       variants: CATEGORY_DEFAULT_VARIANTS[defaultCat]?.map(v => ({ ...v })) ?? [],
       tags: [],
-    } as any)
+    })
     resetImageState()
     setShowModal(true)
   }
@@ -433,22 +432,22 @@ export default function AdminPage() {
   const editVariant = (i: number, field: keyof MenuItemVariant, value: string | number) => {
     const next = [...editingVariants()]
     next[i] = { ...next[i], [field]: field === 'price' ? (parseFloat(value as string) || 0) : value }
-    setEditingItem(prev => prev ? { ...prev, variants: next } as any : null)
+    setEditingItem(prev => prev ? { ...prev, variants: next } : null)
   }
 
   const removeVariant = (i: number) => {
-    setEditingItem(prev => prev ? { ...prev, variants: editingVariants().filter((_, j) => j !== i) } as any : null)
+    setEditingItem(prev => prev ? { ...prev, variants: editingVariants().filter((_, j) => j !== i) } : null)
   }
 
   const addVariant = () => {
-    setEditingItem(prev => prev ? { ...prev, variants: [...editingVariants(), { name: '', price: 0 }] } as any : null)
+    setEditingItem(prev => prev ? { ...prev, variants: [...editingVariants(), { name: '', price: 0 }] } : null)
   }
 
   const toggleTag = (tag: MenuItemTag) => {
     const tags = editingTags()
     setEditingItem(prev => prev ? {
       ...prev, tags: tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag]
-    } as any : null)
+    } : null)
   }
 
   // Auth is handled by middleware — if we reach here, the user is authenticated
@@ -655,8 +654,8 @@ export default function AdminPage() {
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
                   {filteredMenu.map(item => {
-                    const itemVariants: MenuItemVariant[] = (item as any).variants ?? []
-                    const itemTags: MenuItemTag[] = (item as any).tags ?? []
+                    const itemVariants: MenuItemVariant[] = item.variants ?? []
+                    const itemTags = item.tags ?? []
                     return (
                       <div key={item.id} className={`bg-white rounded-2xl overflow-hidden border border-zinc-200 hover:shadow-xl transition-all group ${!item.available ? 'opacity-75' : ''}`}>
                         <div className="relative h-44 overflow-hidden">
@@ -675,7 +674,7 @@ export default function AdminPage() {
                               {item.category}
                             </span>
                             {itemTags.map(tag => (
-                              <span key={tag} className={`px-2.5 py-1 rounded-full text-[9px] font-bold capitalize ${TAG_CARD_STYLES[tag]}`}>
+                              <span key={tag} className={`px-2.5 py-1 rounded-full text-[9px] font-bold capitalize ${TAG_CARD_STYLES[tag] ?? ''}`}>
                                 {tag}
                               </span>
                             ))}
@@ -919,7 +918,7 @@ export default function AdminPage() {
                           ...editingItem,
                           category: cat,
                           variants: defaults ? defaults.map(v => ({ ...v })) : [],
-                        } as any)
+                        })
                       }}
                     >
                       {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -1119,18 +1118,18 @@ export default function AdminPage() {
       min={0}
       className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-zinc-900 focus:ring-2 focus:ring-primary outline-none text-sm"
       placeholder="Leave blank for unlimited"
-      value={(editingItem as any).stock ?? ''}
+      value={editingItem.stock ?? ''}
       onChange={e => {
         const val = e.target.value
         setEditingItem({
           ...editingItem,
           stock: val === '' ? undefined : parseInt(val) || 0,
-        } as any)
+        })
       }}
     />
-    {(editingItem as any).stock !== undefined && (
+    {editingItem.stock !== undefined && (
       <button
-        onClick={() => setEditingItem({ ...editingItem, stock: undefined } as any)}
+        onClick={() => setEditingItem({ ...editingItem, stock: undefined })}
         className="flex-shrink-0 px-3 py-3 rounded-xl border border-zinc-200 text-xs font-bold text-zinc-500 hover:bg-zinc-100 transition-colors"
         title="Clear stock (unlimited)"
       >

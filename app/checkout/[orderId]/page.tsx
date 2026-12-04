@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -24,11 +24,21 @@ const methodLabel = (m: PaymentMethod) => PAYMENT_METHODS.find(p => p.key === m)
 const methodIcon = (m: PaymentMethod) => PAYMENT_METHODS.find(p => p.key === m)?.icon ?? 'payments'
 
 const TIP_OPTIONS = [0, 5, 10, 15]
+const CART_DRAFT_TTL_MS = 5 * 60 * 1000
+
+function saveCartDraft(items: CartItem[], tableNumber: number, orderId: string) {
+  const timestamp = Date.now()
+  localStorage.setItem(`cart_${tableNumber}`, JSON.stringify({ items, tableNumber, timestamp, orderId }))
+  return timestamp + CART_DRAFT_TTL_MS
+}
 
 export default function CheckoutPage() {
-  const params = useParams()
+  const orderId = useParams<{ orderId: string }>().orderId
+  return <Checkout key={orderId} orderId={orderId} />
+}
+
+function Checkout({ orderId }: { orderId: string }) {
   const router = useRouter()
-  const orderId = params.orderId as string
   // Back from the payment page without paying
   const paymentCancelled = useSearchParams().get('payment') === 'cancelled'
 
@@ -52,66 +62,59 @@ export default function CheckoutPage() {
   // Pre-payment summary sheet
   const [showSummaryModal, setShowSummaryModal] = useState(false)
 
-  // ─── Cart persistence (5-minute window, per table) ─────────────────────────
-  const saveCartToStorage = useCallback((items: CartItem[], tableNumber: number) => {
-    try {
-      localStorage.setItem(`cart_${tableNumber}`, JSON.stringify({ items, tableNumber, timestamp: Date.now(), orderId }))
-      setCartExpiry(Date.now() + 5 * 60 * 1000)
-    } catch { /* storage unavailable — non-critical */ }
-  }, [orderId])
-
-  const loadCartFromStorage = useCallback((tableNumber: number) => {
-    try {
-      const stored = localStorage.getItem(`cart_${tableNumber}`)
-      if (stored) {
-        const cartData = JSON.parse(stored)
-        const age = Date.now() - cartData.timestamp
-        if (age < 5 * 60 * 1000 && cartData.orderId === orderId) {
-          setOrderItems(cartData.items)
-          setCartExpiry(cartData.timestamp + 5 * 60 * 1000)
-          setCartRestored(true)
-          setTimeout(() => setCartRestored(false), 3000)
-          return true
-        }
-        localStorage.removeItem(`cart_${tableNumber}`)
-      }
-    } catch (error) {
-      console.error('Error loading cart from storage:', error)
-    }
-    return false
-  }, [orderId])
-
-  // Initialise items: restore the guest's edits if recent, otherwise use the order
+  // Restore edits for this order once. Live snapshots can update its status independently.
   useEffect(() => {
-    if (order?.tableNumber) {
-      const loaded = loadCartFromStorage(order.tableNumber)
-      if (!loaded && order.items) setOrderItems(order.items)
-    }
-  }, [order?.tableNumber, order?.items, loadCartFromStorage])
-
-  useEffect(() => {
-    if (order?.tableNumber && orderItems.length > 0) saveCartToStorage(orderItems, order.tableNumber)
-  }, [orderItems, order?.tableNumber, saveCartToStorage])
-
-  useEffect(() => {
-    if (!cartExpiry) return
-    const timeout = setTimeout(() => {
-      if (order?.tableNumber) {
-        try { localStorage.removeItem(`cart_${order.tableNumber}`) } catch { /* non-critical */ }
-        setCartExpiry(null)
-      }
-    }, Math.max(0, cartExpiry - Date.now()))
-    return () => clearTimeout(timeout)
-  }, [cartExpiry, order?.tableNumber])
-
-  useEffect(() => {
+    let initialised = false
+    let restoredTimer: ReturnType<typeof setTimeout> | undefined
     const unsubSettings = listenToSettings(setSettings, () => setSettings({ ...DEFAULT_SETTINGS, customerPaymentMode: 'counter-only' }))
     const unsubMenu = listenToMenu(setMenuItems)
-    // Items are initialised by the effect above, so a live status change
-    // (e.g. cashier confirming) never wipes the guest's quantity edits.
-    const unsubOrder = listenToOrder(orderId, data => { setOrder(data); setIsLoading(false) })
-    return () => { unsubSettings(); unsubMenu(); unsubOrder() }
+    const unsubOrder = listenToOrder(orderId, data => {
+      if (data && !initialised) {
+        initialised = true
+        let items = data.items ?? []
+        const key = `cart_${data.tableNumber}`
+        try {
+          const stored = localStorage.getItem(key)
+          const draft = stored ? JSON.parse(stored) : null
+          if (draft?.orderId === orderId && Array.isArray(draft.items)) {
+            const expiry = Number(draft.timestamp) + CART_DRAFT_TTL_MS
+            if (expiry > Date.now()) {
+              items = draft.items
+              setCartExpiry(expiry)
+              setCartRestored(true)
+              restoredTimer = setTimeout(() => setCartRestored(false), 3000)
+            } else {
+              localStorage.removeItem(key)
+            }
+          }
+        } catch { /* storage unavailable */ }
+        setOrderItems(items)
+      }
+      setOrder(data)
+      setIsLoading(false)
+    })
+    return () => {
+      clearTimeout(restoredTimer)
+      unsubSettings()
+      unsubMenu()
+      unsubOrder()
+    }
   }, [orderId])
+
+  useEffect(() => {
+    if (!cartExpiry || !order?.tableNumber) return
+    const key = `cart_${order.tableNumber}`
+    const expiryTimer = setTimeout(() => {
+      try {
+        const draft = JSON.parse(localStorage.getItem(key) ?? 'null')
+        if (draft?.orderId === orderId && Number(draft.timestamp) + CART_DRAFT_TTL_MS === cartExpiry) {
+          localStorage.removeItem(key)
+        }
+      } catch { /* storage unavailable */ }
+      setCartExpiry(null)
+    }, Math.max(0, cartExpiry - Date.now()))
+    return () => clearTimeout(expiryTimer)
+  }, [cartExpiry, order?.tableNumber, orderId])
 
   if (isLoading || (order && !loadedSettings)) return <LoadingScreen label="Preparing checkout" />
   if (!order) {
@@ -134,8 +137,15 @@ export default function CheckoutPage() {
   const isPaid = order.paymentStatus === 'paid'
   const canPay = !isPaid && order.status === 'accepted' && orderItems.length > 0
 
+  const updateItems = (next: CartItem[]) => {
+    setOrderItems(next)
+    try {
+      setCartExpiry(saveCartDraft(next, order.tableNumber, orderId))
+    } catch { /* storage unavailable */ }
+  }
+
   const addItem = (itemId: string) => {
-    setOrderItems(prev => prev.map(item => item.id === itemId ? { ...item, quantity: item.quantity + 1 } : item))
+    updateItems(orderItems.map(item => item.id === itemId ? { ...item, quantity: item.quantity + 1 } : item))
   }
 
   // Removing the last unit asks for confirmation first
@@ -143,7 +153,7 @@ export default function CheckoutPage() {
     if (orderItems.find(i => i.id === itemId)?.quantity === 1) {
       setRemoveTarget({ id: itemId, name: itemName })
     } else {
-      setOrderItems(prev => prev.map(item =>
+      updateItems(orderItems.map(item =>
         item.id === itemId && item.quantity > 1 ? { ...item, quantity: item.quantity - 1 } : item
       ))
     }
@@ -151,7 +161,7 @@ export default function CheckoutPage() {
 
   const confirmRemove = () => {
     if (!removeTarget) return
-    setOrderItems(prev => prev.filter(item => item.id !== removeTarget.id))
+    updateItems(orderItems.filter(item => item.id !== removeTarget.id))
     setRemoveTarget(null)
   }
 
@@ -160,8 +170,8 @@ export default function CheckoutPage() {
     if (existing) {
       addItem(existing.id)
     } else {
-      setOrderItems(prev => [...prev, {
-        id: `${item.id}_${prev.length}_${item.price}`,
+      updateItems([...orderItems, {
+        id: `${item.id}_${orderItems.length}_${item.price}`,
         baseId: item.id,
         name: item.name,
         price: item.price,

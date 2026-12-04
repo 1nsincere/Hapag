@@ -12,13 +12,12 @@ const PAGE_SIZE = 20
 
 interface TableOrderHistoryModalProps {
   table: Table
-  isOpen: boolean
   onClose: () => void
 }
 
-export function TableOrderHistoryModal({ table, isOpen, onClose }: TableOrderHistoryModalProps) {
+export function TableOrderHistoryModal({ table, onClose }: TableOrderHistoryModalProps) {
   const [orders, setOrders]   = useState<Order[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [hasMore, setHasMore] = useState(true)
 
   // --- Refs ---
@@ -41,7 +40,6 @@ export function TableOrderHistoryModal({ table, isOpen, onClose }: TableOrderHis
     if (loadingRef.current || (!hasMoreRef.current && isNextPage)) return
 
     loadingRef.current = true
-    setLoading(true)
 
     try {
       const constraints = [
@@ -72,29 +70,21 @@ export function TableOrderHistoryModal({ table, isOpen, onClose }: TableOrderHis
   }, [table.tableNumber]) // ← stable — no loading/hasMore deps
 
   // -------------------------------------------------------------------
-  // Initial load: reset state and fetch page 1 whenever modal opens
-  // or the table changes.
+  // The caller mounts a fresh modal for each table.
   // -------------------------------------------------------------------
   useEffect(() => {
-    if (!isOpen) return
-    setOrders([])
-    setHasMore(true)
-    hasMoreRef.current = true
-    lastDocRef.current = null
     fetchOrders(false)
-  }, [isOpen, table.tableNumber]) // eslint-disable-line react-hooks/exhaustive-deps
-  // fetchOrders intentionally omitted — stable ref, no effect on correctness
+  }, [fetchOrders])
 
   // -------------------------------------------------------------------
   // IntersectionObserver: set up ONCE on open, tear down on close.
   // The observer callback reads refs so it never goes stale.
   // -------------------------------------------------------------------
   useEffect(() => {
-    if (!isOpen) return
-
     observerRef.current = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
+        if (entry.isIntersecting && !loadingRef.current && hasMoreRef.current) {
+          setLoading(true)
           fetchOrders(true)
         }
       },
@@ -116,9 +106,7 @@ export function TableOrderHistoryModal({ table, isOpen, onClose }: TableOrderHis
       observerRef.current?.disconnect()
       observerRef.current = null
     }
-  }, [isOpen, fetchOrders]) // fetchOrders is stable — this runs once per open
-
-  if (!isOpen) return null
+  }, [fetchOrders]) // fetchOrders is stable — this runs once per open
 
   return (
     <div

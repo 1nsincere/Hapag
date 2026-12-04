@@ -128,7 +128,7 @@ function CashierContent() {
     )
   }, [tables, optimisticStatuses])
 
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000)
     return () => clearInterval(timer)
@@ -1010,7 +1010,7 @@ function CashierContent() {
       {showTableHistory && (
         <TableOrderHistoryModal
           table={showTableHistory}
-          isOpen={!!showTableHistory}
+          key={showTableHistory.id}
           onClose={() => setShowTableHistory(null)}
         />
       )}

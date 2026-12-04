@@ -312,7 +312,7 @@ export default function KitchenPage() {
 
   // History State
   const [historyOrders, setHistoryOrders] = useState<Order[]>([])
-  const [isLoadingHistory, setIsLoadingHistory] = useState(false)
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true)
   const [hasMoreHistory, setHasMoreHistory] = useState(true)
   // lastDocRef / loadingRef / hasMoreRef are used only by the "load more" paginator
   const lastDocRef = useRef<QueryDocumentSnapshot | null>(null)
@@ -469,7 +469,6 @@ export default function KitchenPage() {
       limit(HISTORY_PAGE_SIZE)
     )
 
-    setIsLoadingHistory(true)
     const unsub = onSnapshot(
       q,
       snap => {
@@ -583,13 +582,13 @@ export default function KitchenPage() {
   }, [addToast])
 
   const avgPrepMin = useMemo(() => {
-    const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000
-    const recentServed = orders.filter(o => o.status === 'served' && (o as any).updatedAt > twoHoursAgo)
+    const twoHoursAgo = now - 2 * 60 * 60 * 1000
+    const recentServed = orders.filter(o => o.status === 'served' && o.updatedAt > twoHoursAgo)
     if (recentServed.length === 0) return null
     return Math.round(
-      recentServed.reduce((sum, o) => sum + ((o as any).updatedAt - o.createdAt), 0) / recentServed.length / 60000
+      recentServed.reduce((sum, o) => sum + (o.updatedAt - o.createdAt), 0) / recentServed.length / 60000
     )
-  }, [orders])
+  }, [now, orders])
 
   // Only count tickets the kitchen can act on (paid: In queue / Cooking / Ready) — not new or unpaid orders
   const kitchenTickets = orders.filter(o => o.status === 'preparing' || o.status === 'in-progress' || o.status === 'ready')
@@ -924,7 +923,7 @@ export default function KitchenPage() {
 
                           <div className={`p-2 border-t border-slate-100 ${isInProg ? 'bg-blue-50' : isReady ? 'bg-green-50' : 'bg-slate-50'
                             }`}>
-                            {(order.status === 'preparing' || (order.status as any) === 'new') && (
+                            {(order.status === 'preparing' || String(order.status) === 'new') && (
                               <div className="flex gap-1.5">
                                 <button
                                   onClick={() => advance(order)}
