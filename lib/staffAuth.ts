@@ -8,7 +8,7 @@
  *     via the REST API — the security rules let staff read their own profile.
  */
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import type { UserRole } from './auth'
+import type { UserRole } from './roles'
 
 const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!
 const JWKS = createRemoteJWKSet(
@@ -23,6 +23,7 @@ export async function verifyFirebaseIdToken(idToken: string) {
   if (!payload.sub) throw new Error('Token has no user')
   return {
     uid: payload.sub,
+    anonymous: (payload.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider === 'anonymous',
     email: typeof payload.email === 'string' ? payload.email.toLowerCase() : '',
   }
 }
@@ -39,5 +40,5 @@ export async function fetchStaffProfile(uid: string, idToken: string): Promise<S
   const f = doc.fields ?? {}
   const role = f.role?.stringValue as UserRole | undefined
   if (role !== 'admin' && role !== 'cashier' && role !== 'kitchen') return null
-  return { name: f.name?.stringValue ?? '', role, active: f.active?.booleanValue !== false, demo: f.demo?.booleanValue === true }
+  return { name: f.name?.stringValue ?? '', role, active: f.active?.booleanValue === true, demo: f.demo?.booleanValue === true }
 }

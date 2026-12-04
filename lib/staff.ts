@@ -5,11 +5,10 @@
  *  • Login + password live in Firebase Authentication (Firebase stores/checks passwords).
  *  • Name, role and active flag live in Firestore staff/{uid}.
  */
-import { initializeApp, deleteApp, getApps } from 'firebase/app'
-import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'firebase/auth'
-import { collection, doc, onSnapshot, setDoc, updateDoc, getDoc } from 'firebase/firestore'
+import { sendPasswordResetEmail } from 'firebase/auth'
+import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore'
 import { db, auth } from './firebase'
-import type { UserRole } from './auth'
+import type { UserRole } from './roles'
 import { guardDemo } from './demo'
 
 export interface StaffMember {
@@ -44,35 +43,19 @@ const FRIENDLY: Record<string, string> = {
   'auth/network-request-failed': 'Can’t reach the server — check the internet connection.',
 }
 
-/**
- * Creates a login for a new staff member and their profile.
- * Uses a separate, temporary Firebase app so the owner stays signed in
- * (creating a user in the main app would switch the session to the new user).
- */
 export async function createStaffAccount(input: { name: string; email: string; password: string; role: UserRole }) {
   guardDemo('Adding staff')
-  const config = getApps()[0].options
-  const temp = initializeApp(config, `staff-create-${Date.now()}`)
-  try {
-    const tempAuth = getAuth(temp)
-    const cred = await createUserWithEmailAndPassword(tempAuth, input.email.trim(), input.password)
-    await signOut(tempAuth)
-    const now = Date.now()
-    await setDoc(doc(db, 'staff', cred.user.uid), {
-      name: input.name.trim(),
-      email: input.email.trim().toLowerCase(),
-      role: input.role,
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    })
-    return cred.user.uid
-  } catch (err) {
-    const code = (err as { code?: string }).code ?? ''
-    throw new Error(FRIENDLY[code] ?? (err as Error).message)
-  } finally {
-    await deleteApp(temp).catch(() => {})
-  }
+  const user = auth.currentUser
+  if (!user || user.isAnonymous) throw new Error('Sign in again to add staff.')
+
+  const response = await fetch('/api/staff', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+    body: JSON.stringify(input),
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.error || 'Could not create the staff account. Try again.')
+  return result.uid as string
 }
 
 export async function updateStaff(uid: string, patch: Partial<Pick<StaffMember, 'name' | 'role' | 'active'>>) {
@@ -89,18 +72,4 @@ export async function sendStaffPasswordReset(email: string) {
     const code = (err as { code?: string }).code ?? ''
     throw new Error(FRIENDLY[code] ?? (err as Error).message)
   }
-}
-
-/**
- * Safety net: makes sure the signed-in admin appears in the staff list.
- * (Admins always have a profile now — the owner is created with
- * `npm run create-owner` — so this is normally a no-op.)
- */
-export async function ensureOwnProfile(name: string) {
-  const user = auth.currentUser
-  if (!user || user.isAnonymous) return
-  const ref = doc(db, 'staff', user.uid)
-  if ((await getDoc(ref)).exists()) return
-  const now = Date.now()
-  await setDoc(ref, { name, email: (user.email ?? '').toLowerCase(), role: 'admin', active: true, createdAt: now, updatedAt: now })
 }

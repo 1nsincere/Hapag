@@ -8,9 +8,9 @@
 import { useEffect, useState } from 'react'
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
-import type { UserRole } from '@/lib/auth'
+import type { UserRole } from '@/lib/roles'
 import {
-  listenToStaff, createStaffAccount, updateStaff, sendStaffPasswordReset, ensureOwnProfile,
+  listenToStaff, createStaffAccount, updateStaff, sendStaffPasswordReset,
   ROLE_INFO, type StaffMember,
 } from '@/lib/staff'
 
@@ -23,7 +23,7 @@ function generatePassword() {
   return `${words[bytes[0] % words.length]}-${words[bytes[1] % words.length]}-${100 + (bytes[0] % 900)}`
 }
 
-export default function StaffManager({ currentEmail, currentName }: { currentEmail: string; currentName: string }) {
+export default function StaffManager({ currentEmail }: { currentEmail: string }) {
   const [staff, setStaff] = useState<StaffMember[] | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'cashier' as UserRole })
@@ -35,8 +35,6 @@ export default function StaffManager({ currentEmail, currentName }: { currentEma
   const myUid = auth.currentUser?.uid
 
   useEffect(() => listenToStaff(s => { setStaff(s); setLoadError(false) }, () => setLoadError(true)), [])
-  // The original demo admin may not have a profile yet — create it so they appear in the list
-  useEffect(() => { ensureOwnProfile(currentName || 'Owner').catch(err => console.warn('[staff] own profile', err)) }, [currentName])
 
   const addStaff = async (e: React.FormEvent) => {
     e.preventDefault()

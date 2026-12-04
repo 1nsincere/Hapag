@@ -10,6 +10,7 @@ import {
   orderBy,
   addDoc,
   deleteDoc,
+  deleteField,
   writeBatch,
   where,
   runTransaction
@@ -63,6 +64,7 @@ export interface AppSettings {
   stationName: string;
   taxRate: string;
   serviceFee: string;
+  customerPaymentMode?: 'online-and-counter' | 'counter-only';
   baseUrl?: string;
   imgbbApiKey?: string;
   cloudinaryCloudName?: string;
@@ -75,6 +77,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stationName: 'Main Line',
   taxRate: DEFAULT_TAX_RATE,
   serviceFee: DEFAULT_SERVICE_FEE,
+  customerPaymentMode: 'online-and-counter',
   baseUrl: '',
   imgbbApiKey: '',
   cloudinaryCloudName: '',
@@ -145,29 +148,21 @@ export async function createTable(table: Omit<Table, 'id' | 'createdAt' | 'updat
 }
 
 export async function updateTableStatus(tableId: string, status: TableStatus, orderId?: string | null) {
-  try {
-    // Customers scanning a QR code may not be signed in yet — the rules require
-    // at least an anonymous Firebase session to write table occupancy.
-    await ensureAuth()
-    const now = Date.now()
-    await updateDoc(doc(db, TABLES_COL, tableId), {
-      status,
-      currentOrderId: orderId ?? null,
-      occupiedAt: status === 'occupied' ? now : null,
-      updatedAt: now
-    })
-  } catch (error) {
-    console.error('Error updating table status:', error)
-  }
+  // Customers scanning a QR code may not be signed in yet — the rules require
+  // at least an anonymous Firebase session to write table occupancy.
+  await ensureAuth()
+  const now = Date.now()
+  await updateDoc(doc(db, TABLES_COL, tableId), {
+    status,
+    currentOrderId: orderId ?? null,
+    occupiedAt: status === 'occupied' ? now : null,
+    updatedAt: now
+  })
 }
 
 export async function deleteTable(tableId: string) {
   if (demoBlocked('Deleting tables')) return
-  try {
-    await deleteDoc(doc(db, TABLES_COL, tableId))
-  } catch (error) {
-    console.error('Error deleting table:', error)
-  }
+  await deleteDoc(doc(db, TABLES_COL, tableId))
 }
 
 export async function updateTable(tableId: string, updates: Partial<Table>) {
@@ -202,27 +197,15 @@ export async function linkOrderToTable(tableId: string, orderId: string) {
   }
 }
 
-/**
- * ─── THE ONLY PLACE A TABLE GOES BACK TO 'available' ───────────────────────
- * Called exclusively from the checkout page after the customer pays.
- *
- * Full lifecycle:
- *   Customer orders  →  table: occupied   (set atomically in addOrder)
- *   Kitchen serves   →  table: still occupied  (guests still seated/eating)
- *   Customer pays    →  table: available   ← clearTableAfterPayment()
- */
+/** Frees the table after staff confirm the guests have left. */
 export async function clearTableAfterPayment(tableId: string) {
-  try {
-    await updateDoc(doc(db, TABLES_COL, tableId), {
-      status: 'available',
-      currentOrderId: null,
-      occupiedAt: null,
-      updatedAt: Date.now()
-    })
-    console.log('[clearTableAfterPayment] table freed:', tableId)
-  } catch (error) {
-    console.error('Error clearing table after payment:', error)
-  }
+  await updateDoc(doc(db, TABLES_COL, tableId), {
+    status: 'available',
+    currentOrderId: null,
+    occupiedAt: null,
+    updatedAt: Date.now()
+  })
+  console.log('[clearTableAfterPayment] table freed:', tableId)
 }
 
 export function listenToTables(callback: (tables: Table[]) => void) {
@@ -401,10 +384,13 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   await setDoc(doc(db, SETTINGS_COL, 'general'), { ...settings, ...homeLook })
 }
 
-export function listenToSettings(callback: (settings: AppSettings) => void) {
+export function listenToSettings(callback: (settings: AppSettings) => void, onError?: () => void) {
   return onSnapshot(doc(db, SETTINGS_COL, 'general'),
     snap => callback(snap.exists() ? { ...DEFAULT_SETTINGS, ...snap.data() as AppSettings } : DEFAULT_SETTINGS),
-    error => console.error('[listenToSettings] Firestore error:', error)
+    error => {
+      console.error('[listenToSettings] Firestore error:', error)
+      onError?.()
+    }
   )
 }
 
@@ -454,30 +440,25 @@ export async function saveMenuItem(item: Partial<MenuItem>) {
     if (Object.keys(patch).length) await updateDoc(doc(db, MENU_COL, item.id), patch)
     return
   }
-  try {
-    if (item.id) {
-      const { id, ...data } = item
-      // Auto mark as unavailable when stock hits 0
-      if (data.stock !== undefined && data.stock <= 0) {
-        data.available = false
-        data.stock = 0
-      }
-      await updateDoc(doc(db, MENU_COL, id), data)
-    } else {
-      await addDoc(collection(db, MENU_COL), { ...item, available: true })
+  if (item.id) {
+    const { id, ...data } = item
+    // Auto mark as unavailable when stock hits 0
+    if (data.stock !== undefined && data.stock <= 0) {
+      data.available = false
+      data.stock = 0
     }
-  } catch (error) {
-    console.error('Error saving menu item:', error)
+    await updateDoc(doc(db, MENU_COL, id), {
+      ...data,
+      ...('stock' in data && data.stock === undefined ? { stock: deleteField() } : {}),
+    })
+  } else {
+    await addDoc(collection(db, MENU_COL), { ...item, available: true })
   }
 }
 
 export async function deleteMenuItem(id: string) {
   if (demoBlocked('Deleting dishes')) return
-  try {
-    await deleteDoc(doc(db, MENU_COL, id))
-  } catch (error) {
-    console.error('Error deleting menu item:', error)
-  }
+  await deleteDoc(doc(db, MENU_COL, id))
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -601,31 +582,11 @@ export async function getOrder(id: string): Promise<Order | null> {
 }
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus) {
-  try {
-    await updateDoc(doc(db, ORDERS_COL, orderId), { status, updatedAt: Date.now() })
-  } catch (error) {
-    console.error('Error updating order status:', error)
-  }
+  await updateDoc(doc(db, ORDERS_COL, orderId), { status, updatedAt: Date.now() })
 }
 
-/**
- * Kitchen "Mark Served" — marks the ORDER as served.
- *
- * Lifecycle summary:
- *   new  →  in-progress  →  ready  →  served   (kitchen pipeline)
- *   occupied  ──────────────────────────────→  available  (payment only)
- */
 export async function markOrderServed(orderId: string): Promise<void> {
-  try {
-    // Table status is controlled by QR scan (occupied) and payment (available);
-    // serving an order no longer touches the table.
-    await updateDoc(doc(db, ORDERS_COL, orderId), {
-      status: 'served',
-      updatedAt: Date.now()
-    })
-  } catch (error) {
-    console.error('Error marking order served:', error)
-  }
+  await updateOrderStatus(orderId, 'served')
 }
 
 /**

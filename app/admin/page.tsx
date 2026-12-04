@@ -75,7 +75,7 @@ const TAG_STYLES: Record<MenuItemTag, { active: string; dot: string; label: stri
   vegan:      { active: 'bg-emerald-100 border-emerald-400 text-emerald-800', dot: 'bg-emerald-400', label: '🌱 Vegan' },
 }
 
-const TAG_CARD_STYLES: Record<MenuItemTag, string> = {
+const TAG_CARD_STYLES: Record<string, string> = {
   bestseller: 'bg-amber-100 text-amber-800',
   new:        'bg-green-100 text-green-800',
   spicy:      'bg-red-100 text-red-800',
@@ -178,6 +178,18 @@ function SettingsView({ initialSettings }: { initialSettings: AppSettings }) {
           </div>
         ))}
 
+        <label className="bg-white rounded-xl p-5 border border-zinc-100 shadow-sm flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={settings.customerPaymentMode === 'counter-only'}
+            onChange={e => setSettings({ ...settings, customerPaymentMode: e.target.checked ? 'counter-only' : 'online-and-counter' })}
+          />
+          <span>
+            <span className="block text-sm font-bold text-zinc-900">Counter payments only</span>
+            <span className="block text-xs text-zinc-500">Guests pay at the counter. The cashier records payment before the order goes to the kitchen.</span>
+          </span>
+        </label>
+
         <BrandThemeCard
           color={settings.brandColor}
           mode={settings.themeMode}
@@ -254,9 +266,8 @@ export default function AdminPage() {
   // Bulk availability modal
   const [bulkTarget, setBulkTarget] = useState<{ category: string; available: boolean } | null>(null)
 
-  // Helpers to read variants/tags off the editing item (stored as unknown extra fields)
-  const editingVariants = (): MenuItemVariant[] => (editingItem as any)?.variants ?? []
-  const editingTags = (): MenuItemTag[] => (editingItem as any)?.tags ?? []
+  const editingVariants = (): MenuItemVariant[] => editingItem?.variants ?? []
+  const editingTags = () => editingItem?.tags ?? []
 
   useEffect(() => {
     const unsubOrders = listenToOrders(setOrders)
@@ -302,6 +313,7 @@ export default function AdminPage() {
     try {
       await saveMenuItem({ ...item, available: next })
     } catch {
+      alert('Could not update dish availability. Check your connection and staff access, then try again.')
       // revert on failure
       setMenuItems(prev => prev.map(m => m.id === id ? { ...m, available: item.available } : m))
     }
@@ -314,8 +326,7 @@ export default function AdminPage() {
     try {
       await Promise.all(items.map(i => saveMenuItem({ ...i, available })))
     } catch {
-      // revert
-      setMenuItems(prev => prev.map(m => m.category === category ? { ...m, available: !available } : m))
+      alert('Some dish updates may have failed. Check the menu before retrying.')
     }
     setBulkTarget(null)
   }
@@ -325,9 +336,9 @@ export default function AdminPage() {
   const handleEdit = (item: MenuItem) => {
     setEditingItem({
       ...item,
-      variants: (item as any).variants ?? [],
-      tags: (item as any).tags ?? [],
-    } as any)
+      variants: item.variants ?? [],
+      tags: item.tags ?? [],
+    })
     resetImageState()
     setShowModal(true)
   }
@@ -341,7 +352,7 @@ export default function AdminPage() {
       available: true,
       variants: CATEGORY_DEFAULT_VARIANTS[defaultCat]?.map(v => ({ ...v })) ?? [],
       tags: [],
-    } as any)
+    })
     resetImageState()
     setShowModal(true)
   }
@@ -399,12 +410,20 @@ export default function AdminPage() {
 
   // ── Matches doc2's named handler pattern ──
   const handleTableStatusChange = async (tableId: string, status: TableStatus) => {
-    await updateTableStatus(tableId, status)
+    try {
+      await updateTableStatus(tableId, status)
+    } catch {
+      alert('Could not update the table. Check your connection and staff access, then try again.')
+    }
   }
 
   const handleDeleteTable = async (tableId: string) => {
-    await deleteTable(tableId)
-    setTableToDelete(null)
+    try {
+      await deleteTable(tableId)
+      setTableToDelete(null)
+    } catch {
+      alert('Could not delete the table. Check your connection and staff access, then try again.')
+    }
   }
 
   // Login is now handled by /login page — middleware redirects unauthenticated users
@@ -413,22 +432,22 @@ export default function AdminPage() {
   const editVariant = (i: number, field: keyof MenuItemVariant, value: string | number) => {
     const next = [...editingVariants()]
     next[i] = { ...next[i], [field]: field === 'price' ? (parseFloat(value as string) || 0) : value }
-    setEditingItem(prev => prev ? { ...prev, variants: next } as any : null)
+    setEditingItem(prev => prev ? { ...prev, variants: next } : null)
   }
 
   const removeVariant = (i: number) => {
-    setEditingItem(prev => prev ? { ...prev, variants: editingVariants().filter((_, j) => j !== i) } as any : null)
+    setEditingItem(prev => prev ? { ...prev, variants: editingVariants().filter((_, j) => j !== i) } : null)
   }
 
   const addVariant = () => {
-    setEditingItem(prev => prev ? { ...prev, variants: [...editingVariants(), { name: '', price: 0 }] } as any : null)
+    setEditingItem(prev => prev ? { ...prev, variants: [...editingVariants(), { name: '', price: 0 }] } : null)
   }
 
   const toggleTag = (tag: MenuItemTag) => {
     const tags = editingTags()
     setEditingItem(prev => prev ? {
       ...prev, tags: tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag]
-    } as any : null)
+    } : null)
   }
 
   // Auth is handled by middleware — if we reach here, the user is authenticated
@@ -635,8 +654,8 @@ export default function AdminPage() {
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
                   {filteredMenu.map(item => {
-                    const itemVariants: MenuItemVariant[] = (item as any).variants ?? []
-                    const itemTags: MenuItemTag[] = (item as any).tags ?? []
+                    const itemVariants: MenuItemVariant[] = item.variants ?? []
+                    const itemTags = item.tags ?? []
                     return (
                       <div key={item.id} className={`bg-white rounded-2xl overflow-hidden border border-zinc-200 hover:shadow-xl transition-all group ${!item.available ? 'opacity-75' : ''}`}>
                         <div className="relative h-44 overflow-hidden">
@@ -655,7 +674,7 @@ export default function AdminPage() {
                               {item.category}
                             </span>
                             {itemTags.map(tag => (
-                              <span key={tag} className={`px-2.5 py-1 rounded-full text-[9px] font-bold capitalize ${TAG_CARD_STYLES[tag]}`}>
+                              <span key={tag} className={`px-2.5 py-1 rounded-full text-[9px] font-bold capitalize ${TAG_CARD_STYLES[tag] ?? ''}`}>
                                 {tag}
                               </span>
                             ))}
@@ -847,7 +866,7 @@ export default function AdminPage() {
 
           {view === 'floor' && <FloorPlanEditor tables={tables} />}
 
-          {view === 'staff' && <StaffManager currentEmail={session?.user?.email ?? ''} currentName={session?.user?.name ?? ''} />}
+          {view === 'staff' && <StaffManager currentEmail={session?.user?.email ?? ''} />}
 
           {view === 'settings' && <SettingsView initialSettings={settings} />}
         </main>
@@ -899,7 +918,7 @@ export default function AdminPage() {
                           ...editingItem,
                           category: cat,
                           variants: defaults ? defaults.map(v => ({ ...v })) : [],
-                        } as any)
+                        })
                       }}
                     >
                       {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -1099,18 +1118,18 @@ export default function AdminPage() {
       min={0}
       className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-zinc-900 focus:ring-2 focus:ring-primary outline-none text-sm"
       placeholder="Leave blank for unlimited"
-      value={(editingItem as any).stock ?? ''}
+      value={editingItem.stock ?? ''}
       onChange={e => {
         const val = e.target.value
         setEditingItem({
           ...editingItem,
           stock: val === '' ? undefined : parseInt(val) || 0,
-        } as any)
+        })
       }}
     />
-    {(editingItem as any).stock !== undefined && (
+    {editingItem.stock !== undefined && (
       <button
-        onClick={() => setEditingItem({ ...editingItem, stock: undefined } as any)}
+        onClick={() => setEditingItem({ ...editingItem, stock: undefined })}
         className="flex-shrink-0 px-3 py-3 rounded-xl border border-zinc-200 text-xs font-bold text-zinc-500 hover:bg-zinc-100 transition-colors"
         title="Clear stock (unlimited)"
       >
@@ -1252,7 +1271,15 @@ export default function AdminPage() {
               <div className="flex gap-3">
                 <button onClick={() => setItemToDelete(null)} className="flex-1 py-3 border-2 border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition-colors rounded-xl font-bold">Cancel</button>
                 <button
-                  onClick={async () => { if (itemToDelete) { await deleteMenuItem(itemToDelete); setItemToDelete(null) } }}
+                  onClick={async () => {
+                    if (!itemToDelete) return
+                    try {
+                      await deleteMenuItem(itemToDelete)
+                      setItemToDelete(null)
+                    } catch {
+                      alert('Could not delete the menu item. Check your connection and staff access, then try again.')
+                    }
+                  }}
                   className="flex-1 py-3 bg-red-600 hover:bg-red-700 transition-colors text-white rounded-xl font-bold shadow-lg active:scale-95"
                 >
                   Delete

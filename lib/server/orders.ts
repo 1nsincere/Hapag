@@ -187,6 +187,9 @@ export async function payCustomerOrder(db: Firestore, uid: string, orderId: stri
     if (order.status !== 'accepted') throw new OrderError('Your order is still waiting for the restaurant to confirm it. Please try again in a moment.', 409)
 
     const settingsSnap = await tx.get(db.collection('settings').doc('general'))
+    if (method !== 'cash' && settingsSnap.get('customerPaymentMode') === 'counter-only') {
+      throw new OrderError('Online payments are unavailable. Please pay at the counter.', 409)
+    }
     const settings = {
       taxRate: String(settingsSnap.get('taxRate') ?? DEFAULT_TAX_RATE),
       serviceFee: String(settingsSnap.get('serviceFee') ?? DEFAULT_SERVICE_FEE),
@@ -240,12 +243,14 @@ export async function payCustomerOrder(db: Firestore, uid: string, orderId: stri
   if (result.status !== 'online') return result
   // Talk to the provider outside the transaction (network calls must not be retried by it)
   try {
-    const { checkoutUrl, practice } = await startOnlinePayment(db, {
+    const checkout = await startOnlinePayment(db, {
       orderId, tableNumber: result.tableNumber, amount: result.grandTotal,
       method: result.method, origin, restaurantName: result.restaurantName,
     })
-    return { status: 'redirect' as const, grandTotal: result.grandTotal, checkoutUrl, practice }
+    if (!checkout) throw new OrderError('Online payments are unavailable. Please pay at the counter.', 409)
+    return { status: 'redirect' as const, grandTotal: result.grandTotal, ...checkout }
   } catch (e) {
+    if (e instanceof OrderError) throw e
     console.error('[payCustomerOrder] provider error', e)
     throw new OrderError('Online payment isn’t available right now. Please try again, or choose Cash and pay at the counter.', 502)
   }

@@ -313,6 +313,8 @@ async function snapshotScreens(db, orderId, tableId, label) {
     check('a login without a staff profile CANNOT read orders', outOrders === 'denied', outOrders)
     const outStaff = await attempt(() => getDocs(collection(outDb, 'staff')))
     check('a login without a staff profile CANNOT read the staff list', outStaff === 'denied', outStaff)
+    const outsideProvisioning = await api({ app: outsider }, '/api/staff', {})
+    check('a login without a staff profile CANNOT call staff provisioning', outsideProvisioning.status === 403, outsideProvisioning.status)
     const cashierWrites = await attempt(() => setDoc(doc(cashier.db, 'staff', outUid), { name: 'X', email: OUT_EMAIL, role: 'admin', active: true, createdAt: Date.now() }))
     check('a cashier CANNOT add or promote staff', cashierWrites === 'denied', cashierWrites)
 
@@ -321,6 +323,8 @@ async function snapshotScreens(db, orderId, tableId, label) {
     created.outProfile = outUid
     const inactiveRead = await attempt(() => getDocs(collection(outDb, 'orders')))
     check('a DEACTIVATED staff member CANNOT read orders', inactiveRead === 'denied', inactiveRead)
+    const inactiveProvisioning = await api({ app: outsider }, '/api/staff', {})
+    check('a DEACTIVATED staff member CANNOT call staff provisioning', inactiveProvisioning.status === 403, inactiveProvisioning.status)
     await updateDoc(doc(admin.db, 'staff', outUid), { active: true })
     const activeRead = await attempt(() => getDocs(collection(outDb, 'orders')))
     check('the same person, reactivated as cashier, CAN read orders', activeRead === 'allowed', activeRead)

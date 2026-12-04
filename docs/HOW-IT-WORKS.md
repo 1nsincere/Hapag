@@ -47,6 +47,7 @@ They chime on arrival and every minute while a customer is waiting.
   - **Admin** — everything (menu, tables, floor plan, staff, settings, plus cashier and kitchen)
   - **Cashier** — the cashier screen
   - **Kitchen** — the kitchen screen
+- **Staff provisioning runs on the server.** An active, non-demo admin creates staff logins. Keep Firebase public signup and Anonymous sign-in enabled for first-time guests. Firebase sign-up alone grants no staff privileges. Staff login and Firestore rules require an active staff profile.
 - **Someone leaves?** Tap **Deactivate** — they can't log in or use any screen from that moment. **Reactivate** brings them back.
 - **Forgot a password?** Tap **Forgot password?** on the login screen (or **Send password reset** on the Staff page) — Firebase emails a secure link.
 - **Change your own password** at the bottom of the Staff page. Do this first for the demo admin (`admin123`).
@@ -92,6 +93,7 @@ Each restaurant gets its own colour on the customer screens.
 - **Orders only come from the table.** The server checks the secret in the table's QR code and refuses orders from home or with a guessed code.
 - **No double orders.** If the Wi-Fi drops while sending, the phone retries safely, and the same order is never created twice.
 - **Stock is checked.** The server refuses more plates than are left, including dishes added at checkout. Removed dishes go back into stock.
+- **Counter-only pilot.** In Admin ? System Settings, turn on **Counter payments only** and save. Guests see counter payment, and the server blocks new online sessions and payments through old Practice links. A verified payment already in flight can still be reconciled.
 - **Cash = pay at the counter.** If a guest picks Cash, the order is not marked paid. The cashier gets a blue "paying cash at the counter" alert, and the order goes to the kitchen after **Process Payment**.
 - **Online payment (QR Ph / card) works like a real gateway.** The guest is sent to a payment page and pays there. The order is marked paid only when the payment provider sends a signed "payment received" message for the exact amount. Fake messages are rejected.
 - **For now the payment page is the Practice provider** (yellow "Practice payment" banner, no real money). When the restaurant's PayMongo / Xendit account is ready, it replaces that page. Nothing else changes for staff.

@@ -142,8 +142,14 @@ export function CartSummary({ taxRate = DEFAULT_TAX_RATE, onComplete, tables = [
           updatedAt: Date.now()
         }, undefined, { preserveStatus: true })
 
-        if (orderId && selectedTable) {
-          await updateTableStatus(selectedTableId!, 'occupied', orderId)
+        if (!orderId) throw new Error('Order was not saved.')
+        if (selectedTable) {
+          try {
+            await updateTableStatus(selectedTableId!, 'occupied', orderId)
+          } catch (error) {
+            console.error('Could not link the paid order to the table:', error)
+            alert('The order was saved and paid, but the table could not be updated. Check the table on the floor plan.')
+          }
         }
 
         setLastTransaction(transaction)

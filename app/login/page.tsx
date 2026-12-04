@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { signIn, signOut, useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import { ROLE_LANDING, UserRole } from '@/lib/auth'
+import { ROLE_LANDING, UserRole } from '@/lib/roles'
 import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut as firebaseSignOut } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
 import HapagMark from '@/app/components/HapagMark'

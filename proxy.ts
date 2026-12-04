@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
+import { getAuthSecret } from './lib/server/authSecret'
 
 /**
  * ─── Role-Based Proxy (formerly middleware) ───────────────────────────────────────────────────
@@ -13,7 +14,7 @@ import { getToken } from 'next-auth/jwt'
  * config below — customers access them freely via QR without logging in.
  */
 export async function proxy(req: NextRequest) {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET || 'dev-secret-change-me-in-production' })
+  const token = await getToken({ req, secret: getAuthSecret() })
   const { pathname } = req.nextUrl
 
   // ── Not authenticated → redirect to login ──────────────────────────────────

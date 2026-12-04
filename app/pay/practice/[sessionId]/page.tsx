@@ -22,7 +22,8 @@ export default async function PracticePayPage({ params }: { params: Promise<{ se
   const session = snap?.exists && snap.get('provider') === 'practice' ? snap.data()! : null
   const settings = session ? (await adminDb().collection('settings').doc('general').get()).data() : null
 
-  const open = isOpen(session)
+  const counterOnly = settings?.customerPaymentMode === 'counter-only'
+  const open = isOpen(session) && !counterOnly
   const amount = Number(session?.amount ?? 0)
 
   return (
@@ -57,6 +58,8 @@ export default async function PracticePayPage({ params }: { params: Promise<{ se
                   <PracticeButtons sessionId={sessionId} amountLabel={`₱${amount.toFixed(2)}`} />
                 ) : session.status === 'paid' ? (
                   <p className="text-center text-sm font-semibold text-emerald-700">Already paid — you can close this page.</p>
+                ) : counterOnly ? (
+                  <p className="text-center text-sm text-slate-500">Please pay at the counter.</p>
                 ) : (
                   <p className="text-center text-sm text-slate-500">This payment link is no longer active. Go back and tap Pay again.</p>
                 )}

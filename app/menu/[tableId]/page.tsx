@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import { placeCustomerOrder, newOrderId } from '@/lib/customerApi'
 import {
   listenToMenu, listenToSettings, listenToTables, updateTableStatus,
@@ -82,15 +82,29 @@ function WelcomeScreen({ tableNumber, restaurantName, onStart }: {
 }
 
 // ─── Menu page ────────────────────────────────────────────────────────────────
+const subscribeToSessionStorage = (notify: () => void) => {
+  window.addEventListener('storage', notify)
+  return () => window.removeEventListener('storage', notify)
+}
+const serverStorageValue = () => undefined
+function useSessionValue(key: string) {
+  return useSyncExternalStore<string | null | undefined>(subscribeToSessionStorage, () => {
+    try { return sessionStorage.getItem(key) } catch { return null }
+  }, serverStorageValue)
+}
+
 export default function MenuPage() {
   const params = useParams()
+  const fromQr = useSearchParams().get('t')
   const router = useRouter()
 
   const rawId = params?.tableId
   const tableNumber = rawId ? Number(Array.isArray(rawId) ? rawId[0] : rawId) : 0
 
   // null = not yet known (avoids flashing the welcome screen for returning guests)
-  const [showWelcome, setShowWelcome] = useState<boolean | null>(null)
+  const welcomeSeen = useSessionValue(welcomeKey(tableNumber))
+  const [dismissedWelcomeFor, setDismissedWelcomeFor] = useState<number | null>(null)
+  const showWelcome = welcomeSeen === undefined ? null : !welcomeSeen && dismissedWelcomeFor !== tableNumber
   const [cart, setCart] = useState<CartItem[]>([])
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -101,12 +115,16 @@ export default function MenuPage() {
   const [isPlacing, setIsPlacing] = useState(false)
   const [menuItems, setMenuItems] = useState<MenuItem[]>([])
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
-  const [lastOrderId, setLastOrderId] = useState<string | null>(null)
+  const storedOrderId = useSessionValue('lastOrderId')
+  const [placedOrderId, setLastOrderId] = useState<string | null>(null)
+  const lastOrderId = placedOrderId ?? storedOrderId
   const [menuLoading, setMenuLoading] = useState(true)
   const [table, setTable] = useState<Table | null>(null)
   const [orderError, setOrderError] = useState('')
   // Secret from the table's QR code (?t=…) — required to order, not to browse
-  const [qrToken, setQrToken] = useState<string | null>(null)
+  const qrKey = `hapag_qr_${tableNumber}`
+  const storedQrToken = useSessionValue(qrKey)
+  const qrToken = fromQr ?? storedQrToken ?? null
 
   // Dish detail sheet
   const [detailItem, setDetailItem] = useState<MenuItem | null>(null)
@@ -124,18 +142,14 @@ export default function MenuPage() {
   useEffect(() => {
     const unsubMenu = listenToMenu(items => { setMenuItems(items); setMenuLoading(false) })
     const unsubSettings = listenToSettings(setSettings)
-    try {
-      const stored = sessionStorage.getItem('lastOrderId')
-      if (stored) setLastOrderId(stored)
-      const fromQr = new URLSearchParams(window.location.search).get('t')
-      if (fromQr) sessionStorage.setItem(`hapag_qr_${tableNumber}`, fromQr)
-      setQrToken(fromQr ?? sessionStorage.getItem(`hapag_qr_${tableNumber}`))
-      setShowWelcome(!sessionStorage.getItem(welcomeKey(tableNumber)))
-    } catch {
-      setShowWelcome(true)
-    }
     return () => { unsubMenu(); unsubSettings() }
-  }, [tableNumber])
+  }, [])
+
+  useEffect(() => {
+    if (fromQr) {
+      try { sessionStorage.setItem(qrKey, fromQr) } catch { /* storage unavailable */ }
+    }
+  }, [fromQr, qrKey])
 
   useEffect(() => {
     const unsub = listenToTables(tables => {
@@ -143,12 +157,12 @@ export default function MenuPage() {
       setTable(found ?? null)
       // Scanning the table's QR code seats the guest — but only with the table's
       // secret code, so someone browsing /menu/5 from home can't flip tables
-      let fromQr = false
-      try { fromQr = !!(new URLSearchParams(window.location.search).get('t') || sessionStorage.getItem(`hapag_qr_${tableNumber}`)) } catch { /* ignore */ }
-      if (found && found.status === 'available' && fromQr) updateTableStatus(found.id, 'occupied')
+      if (found && found.status === 'available' && qrToken) {
+        updateTableStatus(found.id, 'occupied').catch(error => console.error('Could not mark QR table occupied:', error))
+      }
     })
     return () => unsub()
-  }, [tableNumber])
+  }, [qrToken, tableNumber])
 
   // ─── Derived menu structure ───────────────────────────────────────────────
   const query = searchQuery.trim().toLowerCase()
@@ -343,7 +357,7 @@ export default function MenuPage() {
         restaurantName={settings.restaurantName}
         onStart={() => {
           try { sessionStorage.setItem(welcomeKey(tableNumber), '1') } catch { /* non-critical */ }
-          setShowWelcome(false)
+          setDismissedWelcomeFor(tableNumber)
           window.scrollTo(0, 0)
         }}
       />

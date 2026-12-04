@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { listenToOrder, listenToMenu, createServiceRequest, Order, OrderStatus, MenuItem, CartItem } from '@/lib/data'
+import { listenToOrder, listenToMenu, listenToSettings, createServiceRequest, Order, OrderStatus, MenuItem, CartItem } from '@/lib/data'
 import {
   peso, pad2, shortId, delay, DishImage, TopBar, BottomNav, LoadingScreen, MessageScreen,
 } from '@/app/components/customer/ui'
@@ -25,7 +25,9 @@ export default function StatusPage() {
   const [order, setOrder] = useState<Order | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [menu, setMenu] = useState<MenuItem[]>([])
+  const [counterOnly, setCounterOnly] = useState<boolean | null>(null)
   useEffect(() => listenToMenu(setMenu), [])
+  useEffect(() => listenToSettings(settings => setCounterOnly(settings.customerPaymentMode === 'counter-only'), () => setCounterOnly(true)), [])
   // Uploaded photos live on the menu item, not on the order
   const photoFor = (item: CartItem) =>
     item.image || menu.find(m => m.id === (item.baseId ?? item.id.split('::')[0]))?.image || ''
@@ -67,7 +69,7 @@ export default function StatusPage() {
   const itemCount = order.items.reduce((s, i) => s + i.quantity, 0)
   const isPaid = order.paymentStatus === 'paid'
   // Chose Cash at checkout: confirmed, waiting for the cashier to collect
-  const atCounter = order.status === 'accepted' && !isPaid && order.payAtCounter === true
+  const atCounter = order.status === 'accepted' && !isPaid && (order.payAtCounter === true || counterOnly === true)
 
   return (
     <div className="hp">
@@ -90,16 +92,18 @@ export default function StatusPage() {
           <h1 className="hp-display hp-display-sm hp-fade-up" style={delay(140)}>{atCounter ? 'Pay at the counter' : step.headline}</h1>
           <p className="hp-muted hp-fade-up" style={{ ...delay(200), maxWidth: 360 }}>
             {atCounter
-              ? <>Please pay <strong className="hp-num">{peso(order.grandTotal ?? order.total)}</strong> at the counter (table {pad2(order.tableNumber)}). Your order goes to the kitchen as soon as it&apos;s paid.</>
+              ? order.payAtCounter !== true
+                ? <>Please pay at the counter (table {pad2(order.tableNumber)}). Your order goes to the kitchen as soon as it&apos;s paid.</>
+                : <>Please pay <strong className="hp-num">{peso(order.grandTotal ?? order.total)}</strong> at the counter (table {pad2(order.tableNumber)}). Your order goes to the kitchen as soon as it&apos;s paid.</>
               : step.desc}
           </p>
-          {atCounter ? (
+          {atCounter && counterOnly === false ? (
             <Link href={`/checkout/${order.id}`} className="hp-btn hp-btn-ghost hp-fade-up" style={delay(260)}>
               Pay on my phone instead
             </Link>
-          ) : order.status === 'accepted' && (
+          ) : order.status === 'accepted' && !isPaid && counterOnly !== null && order.payAtCounter !== true && (
             <Link href={`/checkout/${order.id}`} className="hp-btn hp-btn-primary hp-btn-lg hp-fade-up" style={delay(260)}>
-              Pay now
+              {counterOnly ? 'Review order' : 'Pay now'}
               <span className="material-symbols-outlined">arrow_forward</span>
             </Link>
           )}

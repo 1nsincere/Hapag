@@ -116,6 +116,7 @@ export function ProductCard({ product, onCartPulse }: ProductCardProps) {
                 await saveMenuItem({ id: product.id, available: !product.available })
               } catch (err) {
                 console.error('Failed to update availability', err)
+                alert('Could not update dish availability. Check your connection and staff access, then try again.')
               }
             }}
             title={product.available ? 'Click to mark as sold out' : 'Click to mark as available'}

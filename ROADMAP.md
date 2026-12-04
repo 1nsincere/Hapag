@@ -1,6 +1,6 @@
 # Roadmap — Hapag (QR Ordering & POS for Restaurants)
 
-_Last reviewed: 2026-11-07_
+_Last reviewed: 2026-12-04_
 
 ## How the system works today
 
@@ -8,7 +8,7 @@ _Last reviewed: 2026-11-07_
 |---|---|---|
 | Customer (no login) | `/menu/[tableNumber]` | Scans table QR → table auto-marked **occupied** → browses menu, builds cart, places order (`pending`) |
 | Customer | `/status/[orderId]` | Live order tracker; shows "Pay now" once the cashier accepts |
-| Customer | `/checkout/[orderId]` → `/confirmation/[orderId]` | Tip, payment method, can adjust quantities, pays (simulated) |
+| Customer | `/checkout/[orderId]` → `/confirmation/[orderId]` | Adjusts quantities and confirms counter payment or uses Practice checkout when online payment is enabled |
 | Cashier | `/cashier` (alias `/pos`) | Accepts incoming orders, takes counter payments, walk-in POS, table map |
 | Kitchen | `/kitchen` | Queue of paid orders: preparing → in-progress → ready → served |
 | Admin | `/admin` (alias `/dashboard`) | Menu CRUD + stock, tables + QR codes, settings |
@@ -41,18 +41,14 @@ _Last reviewed: 2026-11-07_
 1. **Deploy the updated `firestore.rules`** — `firebase deploy --only firestore:rules`. Until then, phones can still write orders directly (the old rules).
 2. **Change the demo account passwords** (Admin → Staff → Change my password) or deactivate the demo accounts, and add your real team.
 4. **Set a real `NEXTAUTH_SECRET`** — code falls back to a public dev secret.
-6. **Connect a real payment provider.** The flow is built and tested with the Practice provider (no real money). When a PayMongo / Xendit / HitPay account is approved: write its connector in `lib/server/payments/` (create checkout + verify webhook signature), set `PAYMENT_PROVIDER`, and point its webhook at `https://<site>/api/payments/webhook/<provider>`.
+6. **Connect a real payment provider for post-pilot online payments.** The flow is built and tested with the Practice provider (no real money). When a PayMongo / Xendit / HitPay account is approved: write its connector in `lib/server/payments/` (create checkout + verify webhook signature), set `PAYMENT_PROVIDER`, and point its webhook at `https://<site>/api/payments/webhook/<provider>`.
 6b. **Hosting needs the server key**: set `FIREBASE_SERVICE_ACCOUNT` (the service-account JSON, or base64 of it) in Vercel. Locally it reads `service-account.json` (git-ignored).
 
 ## Next up — correctness 🟠
-8. Table goes `available` right after payment even though guests are still eating (pay-first). Decide: free the table on "served", or add a manual "clear table" step in cashier.
 9. `QuickOrderPanel` and shift summary in `SettingsPanel` are stubs (not written to Firestore).
-10. `markOrderServed` / checkout swallow Firestore errors in places — surface permission errors to the user.
 
 ## Later — polish 🟡
-- Real payment gateway (QR PH / card) instead of the 1.5 s simulation
 - Sales reports / end-of-shift records in admin
-- 70 remaining lint findings (mostly `any`, `<img>` → `next/image`, React-compiler effect warnings)
 - Split the very large page files (`admin`, `cashier`, `kitchen`, `menu` are 1,000–1,500 lines each)
 - Hapag brand assets: logo, favicon, brand colors, landing/sales page
 - Floor plan: show the live map on the kitchen screen too; drag tables to merge/split parties; reservations on the map
