@@ -847,7 +847,7 @@ export default function AdminPage() {
 
           {view === 'floor' && <FloorPlanEditor tables={tables} />}
 
-          {view === 'staff' && <StaffManager currentEmail={session?.user?.email ?? ''} currentName={session?.user?.name ?? ''} />}
+          {view === 'staff' && <StaffManager currentEmail={session?.user?.email ?? ''} />}
 
           {view === 'settings' && <SettingsView initialSettings={settings} />}
         </main>

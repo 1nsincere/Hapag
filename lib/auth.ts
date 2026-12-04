@@ -31,7 +31,8 @@ export const authOptions: NextAuthOptions = {
         // Imported lazily so the edge/proxy bundle never pulls in jose/fetch helpers
         const { verifyFirebaseIdToken, fetchStaffProfile } = await import('./staffAuth')
         try {
-          const { uid, email } = await verifyFirebaseIdToken(credentials.idToken)
+          const { uid, email, anonymous } = await verifyFirebaseIdToken(credentials.idToken)
+          if (anonymous) return null
           const profile = await fetchStaffProfile(uid, credentials.idToken)
 
           if (profile) {
@@ -64,7 +65,7 @@ export const authOptions: NextAuthOptions = {
     },
     /** Expose the role on the client-side session object */
     async session({ session, token }) {
-      if (session.user) { session.user.role = token.role; session.user.demo = token.demo === true }
+      if (session.user) { session.user.id = token.sub; session.user.role = token.role; session.user.demo = token.demo === true }
       return session
     },
   },

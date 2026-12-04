@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
+import { adminDb } from '@/lib/server/firebaseAdmin'
 import type { UserRole } from '@/lib/roles'
 
 /**
@@ -32,7 +33,10 @@ export async function requireRole(
     )
   }
 
-  const role: UserRole | undefined = session.user?.role
+  const uid = session.user?.id
+  if (!uid) return NextResponse.json({ error: 'Sign in again.' }, { status: 401 })
+  const profile = await adminDb().collection('staff').doc(uid).get()
+  const role: UserRole | undefined = profile.get('active') === true ? profile.get('role') : undefined
 
   if (!role || !allowedRoles.includes(role)) {
     return NextResponse.json(

@@ -19,7 +19,7 @@ service cloud.firestore {
     function role() {
       return !isAuthenticated() || isAnonymous() ? ''
         : hasStaffProfile()
-          ? (get(staffPath()).data.get('active', true) == true ? get(staffPath()).data.role : '')
+          ? (get(staffPath()).data.get('active', false) == true ? get(staffPath()).data.role : '')
           : '';
     }
 

@@ -47,6 +47,7 @@ They chime on arrival and every minute while a customer is waiting.
   - **Admin** — everything (menu, tables, floor plan, staff, settings, plus cashier and kitchen)
   - **Cashier** — the cashier screen
   - **Kitchen** — the kitchen screen
+- **Staff provisioning runs on the server.** An active, non-demo admin creates staff logins. Keep Firebase public signup and Anonymous sign-in enabled for first-time guests. Firebase sign-up alone grants no staff privileges. Staff login and Firestore rules require an active staff profile.
 - **Someone leaves?** Tap **Deactivate** — they can't log in or use any screen from that moment. **Reactivate** brings them back.
 - **Forgot a password?** Tap **Forgot password?** on the login screen (or **Send password reset** on the Staff page) — Firebase emails a secure link.
 - **Change your own password** at the bottom of the Staff page. Do this first for the demo admin (`admin123`).
