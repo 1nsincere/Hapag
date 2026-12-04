@@ -1,7 +1,7 @@
 # Hapag — Production Checklist
 
 Tracks everything needed to take Hapag from "works in testing" to "ready to sell".
-Tick items off as they're done (`- [x]`). Last updated: 2026-11-08.
+Tick items off as they're done (`- [x]`). Last updated: 2026-12-04.
 
 **Size:** S = small (part of a session) · M = about one session · L = several sessions
 **Who:** Me = Claude (code) · You = owner (accounts, business, decisions)
@@ -105,15 +105,16 @@ Step-by-step: [docs/DEPLOY-DEMO.md](docs/DEPLOY-DEMO.md)
 ## Phase 1: Safe for a real restaurant (security and reliability)
 
 - [x] **1.1 Me (M):** Remove the demo login fallback (demo emails got roles without a staff profile). Done: no profile = no access; new restaurants get their owner with `npm run create-owner -- email "Name"`. *Takes effect when the rules are deployed (0.1).*
-- [ ] **1.2 Me + You (M):** Staff accounts created by the server, so public sign-up can be turned off in Firebase.
-- [ ] **1.3 Me (S):** In production, refuse to start without a real `NEXTAUTH_SECRET` (no public fallback secret).
+- [x] **1.2 Me (M):** Staff provisioned by the active owner admin through the server. Keep public signup and Anonymous sign-in enabled. Verify a public account without an active staff profile in staging.
+- [x] **1.3 Me (S):** Production startup requires a private `NEXTAUTH_SECRET`. Set a separate generated value on each deployment.
 - [ ] **1.4 Me (M):** "Ordering paused" safety switch: if the cashier screen is offline for about 2 min, QR ordering pauses with a clear message to guests.
 - [ ] **1.5 Me (S):** Outage test: cut the internet on purpose and check that everything syncs correctly afterwards.
-- [ ] **1.6 Me (S):** Online payment on/off switch (counter-payment-only mode for pilots).
+- [x] **1.6 Me (S):** Admin ? System Settings ? Counter payments only. Checkout and Practice payment routes enforce it.
 - [ ] **1.7 Me + You (M):** Bot protection (Firebase App Check) against fake-order spam.
 - [ ] **1.8 Me + You (S):** Daily database backups (needs Firebase's pay-as-you-go Blaze plan).
 - [ ] **1.9 Me (S):** Error alerts, so problems are noticed before the owner complains.
-- [ ] **1.10 Me (S):** Fix the remaining 3 old lint errors (setState inside effects on the menu and checkout pages).
+- [x] **1.10 Me (S):** Fix lint errors, including the menu and checkout effects.
+- [ ] **Pilot verification:** Deploy the updated rules to an isolated test project first. Run rules and browser tests, verify first-time guest ordering and admin-only staff provisioning, and exercise the counter flow on real devices.
 
 ## Phase 2: Useful next to their existing POS (Hapag Order complete)
 
