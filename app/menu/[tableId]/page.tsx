@@ -145,7 +145,9 @@ export default function MenuPage() {
       // secret code, so someone browsing /menu/5 from home can't flip tables
       let fromQr = false
       try { fromQr = !!(new URLSearchParams(window.location.search).get('t') || sessionStorage.getItem(`hapag_qr_${tableNumber}`)) } catch { /* ignore */ }
-      if (found && found.status === 'available' && fromQr) updateTableStatus(found.id, 'occupied')
+      if (found && found.status === 'available' && fromQr) {
+        updateTableStatus(found.id, 'occupied').catch(error => console.error('Could not mark QR table occupied:', error))
+      }
     })
     return () => unsub()
   }, [tableNumber])

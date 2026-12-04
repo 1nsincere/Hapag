@@ -185,6 +185,7 @@ function CashierContent() {
         // On failure, remove the optimistic entry so Firebase's true value
         // is shown on the next listener callback.
         console.error('Failed to update table status:', err)
+        alert('Could not update the table. Check your connection and staff access, then try again.')
         setOptimisticStatuses(prev => {
           const next = { ...prev }
           delete next[tableId]
@@ -621,7 +622,7 @@ function CashierContent() {
                                   await updateOrderStatus(order.id, 'accepted')
                                 } catch (error) {
                                   console.error('Error accepting order:', error)
-                                  alert('Failed to accept order. Check console.')
+                                  alert('Could not accept the order. Check your connection and staff access, then try again.')
                                 }
                               }}
                               className="w-full py-3 px-4 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-bold transition-colors flex items-center justify-center gap-2 shadow-sm"

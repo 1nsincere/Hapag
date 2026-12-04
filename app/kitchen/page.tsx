@@ -568,11 +568,17 @@ export default function KitchenPage() {
       addToast(
         `Table ${order.tableNumber} → ${statusLabels[nextStatus]}`,
         async () => {
-          await updateOrderStatus(order.id, prevStatus)
+          try {
+            await updateOrderStatus(order.id, prevStatus)
+          } catch (error) {
+            console.error('[Undo order status]', error)
+            addToast(`Could not undo the update for table ${order.tableNumber}. Try again from the order.`)
+          }
         }
       )
     } catch (err) {
       console.error('[Advance] Error:', err)
+      addToast(`Could not mark table ${order.tableNumber} as ${statusLabels[nextStatus]}. Check your connection and staff access, then try again.`)
     }
   }, [addToast])
 
@@ -934,6 +940,7 @@ export default function KitchenPage() {
                                         addToast(`Table ${order.tableNumber} → Ready (Rushed)`)
                                       } catch (err) {
                                         console.error('Rush failed:', err)
+                                        addToast(`Could not mark table ${order.tableNumber} as ready. Try again.`)
                                       }
                                     }}
                                     className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded uppercase tracking-wider text-[10px] active:scale-95 transition-all flex items-center justify-center gap-1"

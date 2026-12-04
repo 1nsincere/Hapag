@@ -47,6 +47,7 @@ export function AlertStack({ orders, requests, now, hasPriceIssue, onAccept, onM
   onReview: () => void
 }) {
   const [acks, setAcks] = useState<Set<string>>(() => (typeof window === 'undefined' ? new Set() : readAcks()))
+  const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   // Minimised = shrunk to a pill (nothing is dismissed). Re-opens on any NEW alert.
@@ -114,7 +115,17 @@ export function AlertStack({ orders, requests, now, hasPriceIssue, onAccept, onM
 
   const run = async (id: string, fn: () => Promise<void>) => {
     setBusy(id)
-    try { await fn() } catch (e) { console.error('[AlertStack]', e) } finally { setBusy(null) }
+    setActionError(null)
+    try {
+      await fn()
+    } catch (error) {
+      console.error('[AlertStack]', error)
+      const action = id.startsWith('ready:') ? 'mark the order as served'
+        : id.startsWith('new:') ? 'accept the order' : 'acknowledge the staff call'
+      setActionError(`Could not ${action}. Check your connection and staff access, then try again.`)
+    } finally {
+      setBusy(null)
+    }
   }
 
   if (alerts.length === 0) return null
@@ -160,6 +171,7 @@ export function AlertStack({ orders, requests, now, hasPriceIssue, onAccept, onM
           <span className="material-symbols-outlined text-[16px]">minimize</span>Minimise
         </button>
       </div>
+      {actionError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-800">{actionError}</p>}
       {visible.map(a => {
         const isBusy = busy === a.id
         if (a.kind === 'call') {

@@ -314,6 +314,7 @@ export default function AdminPage() {
     try {
       await saveMenuItem({ ...item, available: next })
     } catch {
+      alert('Could not update dish availability. Check your connection and staff access, then try again.')
       // revert on failure
       setMenuItems(prev => prev.map(m => m.id === id ? { ...m, available: item.available } : m))
     }
@@ -326,8 +327,7 @@ export default function AdminPage() {
     try {
       await Promise.all(items.map(i => saveMenuItem({ ...i, available })))
     } catch {
-      // revert
-      setMenuItems(prev => prev.map(m => m.category === category ? { ...m, available: !available } : m))
+      alert('Some dish updates may have failed. Check the menu before retrying.')
     }
     setBulkTarget(null)
   }
@@ -411,12 +411,20 @@ export default function AdminPage() {
 
   // ── Matches doc2's named handler pattern ──
   const handleTableStatusChange = async (tableId: string, status: TableStatus) => {
-    await updateTableStatus(tableId, status)
+    try {
+      await updateTableStatus(tableId, status)
+    } catch {
+      alert('Could not update the table. Check your connection and staff access, then try again.')
+    }
   }
 
   const handleDeleteTable = async (tableId: string) => {
-    await deleteTable(tableId)
-    setTableToDelete(null)
+    try {
+      await deleteTable(tableId)
+      setTableToDelete(null)
+    } catch {
+      alert('Could not delete the table. Check your connection and staff access, then try again.')
+    }
   }
 
   // Login is now handled by /login page — middleware redirects unauthenticated users
@@ -1264,7 +1272,15 @@ export default function AdminPage() {
               <div className="flex gap-3">
                 <button onClick={() => setItemToDelete(null)} className="flex-1 py-3 border-2 border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition-colors rounded-xl font-bold">Cancel</button>
                 <button
-                  onClick={async () => { if (itemToDelete) { await deleteMenuItem(itemToDelete); setItemToDelete(null) } }}
+                  onClick={async () => {
+                    if (!itemToDelete) return
+                    try {
+                      await deleteMenuItem(itemToDelete)
+                      setItemToDelete(null)
+                    } catch {
+                      alert('Could not delete the menu item. Check your connection and staff access, then try again.')
+                    }
+                  }}
                   className="flex-1 py-3 bg-red-600 hover:bg-red-700 transition-colors text-white rounded-xl font-bold shadow-lg active:scale-95"
                 >
                   Delete
