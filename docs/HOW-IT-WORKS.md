@@ -93,6 +93,7 @@ Each restaurant gets its own colour on the customer screens.
 - **Orders only come from the table.** The server checks the secret in the table's QR code and refuses orders from home or with a guessed code.
 - **No double orders.** If the Wi-Fi drops while sending, the phone retries safely, and the same order is never created twice.
 - **Stock is checked.** The server refuses more plates than are left, including dishes added at checkout. Removed dishes go back into stock.
+- **Counter-only pilot.** In Admin ? System Settings, turn on **Counter payments only** and save. Guests see counter payment, and the server blocks new online sessions and payments through old Practice links. A verified payment already in flight can still be reconciled.
 - **Cash = pay at the counter.** If a guest picks Cash, the order is not marked paid. The cashier gets a blue "paying cash at the counter" alert, and the order goes to the kitchen after **Process Payment**.
 - **Online payment (QR Ph / card) works like a real gateway.** The guest is sent to a payment page and pays there. The order is marked paid only when the payment provider sends a signed "payment received" message for the exact amount. Fake messages are rejected.
 - **For now the payment page is the Practice provider** (yellow "Practice payment" banner, no real money). When the restaurant's PayMongo / Xendit account is ready, it replaces that page. Nothing else changes for staff.

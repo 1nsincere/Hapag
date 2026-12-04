@@ -63,6 +63,7 @@ export interface AppSettings {
   stationName: string;
   taxRate: string;
   serviceFee: string;
+  customerPaymentMode?: 'online-and-counter' | 'counter-only';
   baseUrl?: string;
   imgbbApiKey?: string;
   cloudinaryCloudName?: string;
@@ -75,6 +76,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stationName: 'Main Line',
   taxRate: DEFAULT_TAX_RATE,
   serviceFee: DEFAULT_SERVICE_FEE,
+  customerPaymentMode: 'online-and-counter',
   baseUrl: '',
   imgbbApiKey: '',
   cloudinaryCloudName: '',
@@ -401,10 +403,13 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   await setDoc(doc(db, SETTINGS_COL, 'general'), { ...settings, ...homeLook })
 }
 
-export function listenToSettings(callback: (settings: AppSettings) => void) {
+export function listenToSettings(callback: (settings: AppSettings) => void, onError?: () => void) {
   return onSnapshot(doc(db, SETTINGS_COL, 'general'),
     snap => callback(snap.exists() ? { ...DEFAULT_SETTINGS, ...snap.data() as AppSettings } : DEFAULT_SETTINGS),
-    error => console.error('[listenToSettings] Firestore error:', error)
+    error => {
+      console.error('[listenToSettings] Firestore error:', error)
+      onError?.()
+    }
   )
 }
 

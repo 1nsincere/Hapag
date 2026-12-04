@@ -40,6 +40,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ sessionId: str
   }
   if (action !== 'pay') return fail('Bad request.')
 
+  const settings = await db.collection('settings').doc('general').get()
+  if (settings.get('customerPaymentMode') === 'counter-only') {
+    return fail('Online payments are unavailable. Please pay at the counter.', 409)
+  }
+
   // Like a real provider: tell the shop's webhook, signed, and retry if it's busy
   const payload = JSON.stringify({
     type: 'payment.paid',

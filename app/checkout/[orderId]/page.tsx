@@ -33,9 +33,12 @@ export default function CheckoutPage() {
   const paymentCancelled = useSearchParams().get('payment') === 'cancelled'
 
   const [order, setOrder] = useState<Order | null>(null)
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
+  const [loadedSettings, setSettings] = useState<AppSettings | null>(null)
+  const settings = loadedSettings ?? DEFAULT_SETTINGS
+  const counterOnly = settings.customerPaymentMode === 'counter-only'
   const [tipPercent, setTipPercent] = useState<number>(0)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('qrph')
+  const [selectedMethod, setPaymentMethod] = useState<PaymentMethod>('qrph')
+  const paymentMethod = counterOnly ? 'cash' : selectedMethod
   const [isProcessing, setIsProcessing] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [menuItems, setMenuItems] = useState<MenuItem[]>([])
@@ -102,7 +105,7 @@ export default function CheckoutPage() {
   }, [cartExpiry, order?.tableNumber])
 
   useEffect(() => {
-    const unsubSettings = listenToSettings(setSettings)
+    const unsubSettings = listenToSettings(setSettings, () => setSettings({ ...DEFAULT_SETTINGS, customerPaymentMode: 'counter-only' }))
     const unsubMenu = listenToMenu(setMenuItems)
     // Items are initialised by the effect above, so a live status change
     // (e.g. cashier confirming) never wipes the guest's quantity edits.
@@ -110,7 +113,7 @@ export default function CheckoutPage() {
     return () => { unsubSettings(); unsubMenu(); unsubOrder() }
   }, [orderId])
 
-  if (isLoading) return <LoadingScreen label="Preparing checkout" />
+  if (isLoading || (order && !loadedSettings)) return <LoadingScreen label="Preparing checkout" />
   if (!order) {
     return (
       <MessageScreen
@@ -225,7 +228,7 @@ export default function CheckoutPage() {
       />
 
       <main className="hp-container hp-stack" style={{ paddingBottom: 150 }}>
-        {paymentCancelled && !isPaid && !payError && (
+        {paymentCancelled && !counterOnly && !isPaid && !payError && (
           <div className="hp-notice" role="status">
             <span className="material-symbols-outlined">info</span>
             <span>Payment cancelled — you haven&apos;t been charged. You can pay again below.</span>
@@ -306,7 +309,7 @@ export default function CheckoutPage() {
         )}
 
         {/* Tip */}
-        <section className="hp-card hp-card-pad">
+        {!counterOnly && <section className="hp-card hp-card-pad">
           <div className="hp-card-head">
             <h2 className="hp-title-sm">Tip the team</h2>
             <span className="hp-label">Optional</span>
@@ -329,7 +332,7 @@ export default function CheckoutPage() {
           {paymentMethod === 'cash' && tipPercent > 0 && (
             <p className="hp-muted" style={{ marginTop: 10, fontSize: 13 }}>Paying cash? You can leave a tip at the counter.</p>
           )}
-        </section>
+        </section>}
 
         {/* Payment */}
         <section className="hp-card hp-card-pad">
@@ -337,7 +340,7 @@ export default function CheckoutPage() {
             <h2 className="hp-title-sm">Payment method</h2>
           </div>
           <div role="radiogroup" aria-label="Payment method">
-            {PAYMENT_METHODS.map(method => (
+            {PAYMENT_METHODS.filter(method => !counterOnly || method.key === 'cash').map(method => (
               <button
                 key={method.key}
                 type="button"

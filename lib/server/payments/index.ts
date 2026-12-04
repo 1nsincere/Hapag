@@ -48,19 +48,26 @@ export async function startOnlinePayment(db: Firestore, input: {
   const cancelUrl = `${input.origin}/checkout/${input.orderId}?payment=cancelled`
   const now = Date.now()
 
-  await db.collection('paymentSessions').doc(sessionId).set({
-    orderId: input.orderId,
-    provider: provider.id,
-    practice: provider.practice,
-    amount: input.amount,
-    method: input.method,
-    status: 'open',
-    createdAt: now,
-    expiresAt: now + SESSION_TTL_MS,
-    successUrl,
-    cancelUrl,
-    ...demoTag(),
+  const sessionRef = db.collection('paymentSessions').doc(sessionId)
+  const opened = await db.runTransaction(async tx => {
+    const settings = await tx.get(db.collection('settings').doc('general'))
+    if (settings.get('customerPaymentMode') === 'counter-only') return false
+    tx.create(sessionRef, {
+      orderId: input.orderId,
+      provider: provider.id,
+      practice: provider.practice,
+      amount: input.amount,
+      method: input.method,
+      status: 'open',
+      createdAt: now,
+      expiresAt: now + SESSION_TTL_MS,
+      successUrl,
+      cancelUrl,
+      ...demoTag(),
+    })
+    return true
   })
+  if (!opened) return null
 
   const { checkoutUrl, providerRef } = await provider.createCheckout({
     sessionId,

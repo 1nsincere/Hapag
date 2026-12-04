@@ -178,6 +178,18 @@ function SettingsView({ initialSettings }: { initialSettings: AppSettings }) {
           </div>
         ))}
 
+        <label className="bg-white rounded-xl p-5 border border-zinc-100 shadow-sm flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={settings.customerPaymentMode === 'counter-only'}
+            onChange={e => setSettings({ ...settings, customerPaymentMode: e.target.checked ? 'counter-only' : 'online-and-counter' })}
+          />
+          <span>
+            <span className="block text-sm font-bold text-zinc-900">Counter payments only</span>
+            <span className="block text-xs text-zinc-500">Guests pay at the counter. The cashier records payment before the order goes to the kitchen.</span>
+          </span>
+        </label>
+
         <BrandThemeCard
           color={settings.brandColor}
           mode={settings.themeMode}
